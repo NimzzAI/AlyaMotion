@@ -480,19 +480,27 @@ jobs:
           cmd /c "`"$vcvars`" >nul && set" | ForEach-Object {
             if ($_ -match '^([^=]+)=(.*)$') { [Environment]::SetEnvironmentVariable($matches[1], $matches[2], 'Process') }
           }
-          $gnRev = 'b2afae122eeb6ce09c52d63f67dc53fc517dbdc8'
-          $gnDir = Join-Path $PWD 'third_party/gn-src'
-          New-Item -ItemType Directory -Force $gnDir | Out-Null
-          git -C $gnDir init -q
-          git -C $gnDir remote add origin https://gn.googlesource.com/gn
-          git -C $gnDir fetch -q --depth 1 origin $gnRev
-          git -C $gnDir checkout -q FETCH_HEAD
-          Push-Location $gnDir
-          python build/gen.py --no-last-commit-position
-          Set-Content -Path 'out/last_commit_position.h' -Value "#ifndef OUT_LAST_COMMIT_POSITION_H_`n#define OUT_LAST_COMMIT_POSITION_H_`n#define LAST_COMMIT_POSITION_NUM 0`n#define LAST_COMMIT_POSITION `"0 ($($gnRev.Substring(0,12)))`"`n#endif"
-          ninja -C out gn.exe
-          Pop-Location
-          $gn = Join-Path $gnDir 'out/gn.exe'
+          $gn = Join-Path $PWD 'third_party/skia/bin/gn.exe'
+          if (-not (Test-Path $gn)) {
+            python third_party/skia/bin/fetch-gn
+          }
+          if (-not (Test-Path $gn)) {
+            $gnRev = 'b2afae122eeb6ce09c52d63f67dc53fc517dbdc8'
+            $gnDir = Join-Path $PWD 'third_party/gn-src'
+            New-Item -ItemType Directory -Force $gnDir | Out-Null
+            git -C $gnDir init -q
+            git -C $gnDir remote add origin https://gn.googlesource.com/gn
+            git -C $gnDir fetch -q --depth 1 origin $gnRev
+            git -C $gnDir checkout -q FETCH_HEAD
+            Push-Location $gnDir
+            python build/gen.py --no-last-commit-position
+            (Get-Content 'out/build.ninja' -Raw) -replace '/std:c\+\+20', '/std:c++20 /FIstring' | Set-Content 'out/build.ninja'
+            Set-Content -Path 'out/last_commit_position.h' -Value "#ifndef OUT_LAST_COMMIT_POSITION_H_`n#define OUT_LAST_COMMIT_POSITION_H_`n#define LAST_COMMIT_POSITION_NUM 0`n#define LAST_COMMIT_POSITION `"0 ($($gnRev.Substring(0,12)))`"`n#endif"
+            ninja -C out gn.exe
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            Pop-Location
+            $gn = Join-Path $gnDir 'out/gn.exe'
+          }
           $skiaOut = Join-Path $PWD 'third_party/skia/out/win-ft-x64'
           New-Item -ItemType Directory -Force $skiaOut | Out-Null
           $winVc = (Join-Path $vs 'VC').Replace('\', '/')
