@@ -16,10 +16,21 @@ on:
       repeat:
         description: Extra compat unit test runs in diagnostic mode
         default: '3'
+      publish_release:
+        description: Publish a GitHub Release from this manual run (uses version.properties)
+        type: boolean
+        default: false
+      build_desktop:
+        description: Also build desktop installers (Linux, macOS, Windows)
+        type: boolean
+        default: true
   pull_request:
   push:
     tags:
       - 'v*'
+
+permissions:
+  contents: read
 
 jobs:
   foss-apk:
@@ -66,10 +77,38 @@ jobs:
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
       - name: Build Rust native core
         run: RUST_ANDROID_API=33 sh tools/build_rust.sh arm64-v8a
+      - name: Configure APK signing
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$STORE_PASS" ] && [ -n "$KEY_ALIAS" ]; then
+            printf '%s' "$KEYSTORE_B64" | base64 -d > release.keystore
+            {
+              printf 'storeFile=release.keystore\n'
+              printf 'storePassword=%s\n' "$STORE_PASS"
+              printf 'keyAlias=%s\n' "$KEY_ALIAS"
+              printf 'keyPassword=%s\n' "${KEY_PASS:-$STORE_PASS}"
+            } > signing.properties
+            echo "APK_SIGNED=true" >> "$GITHUB_ENV"
+          else
+            echo "::warning::ANDROID_KEYSTORE_BASE64 secret is not configured; building unsigned APK."
+            echo "APK_SIGNED=false" >> "$GITHUB_ENV"
+          fi
       - name: Build the foss APK
         run: ./gradlew :app:assembleFossRelease --no-daemon
-      - name: Check unsigned APK packaging
-        run: python3 tools/apk_check.py --unsigned android/build/outputs/apk/foss/release/*.apk
+      - name: Clean up signing files
+        if: always()
+        run: rm -f release.keystore signing.properties
+      - name: Check APK packaging
+        run: |
+          if [ "$APK_SIGNED" = "true" ]; then
+            python3 tools/apk_check.py android/build/outputs/apk/foss/release/*.apk
+          else
+            python3 tools/apk_check.py --unsigned android/build/outputs/apk/foss/release/*.apk
+          fi
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: foss-apk
@@ -123,10 +162,38 @@ jobs:
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
       - name: Build Rust native core for compat
         run: RUST_ANDROID_API=26 sh tools/build_rust.sh arm64-v8a armeabi-v7a
+      - name: Configure APK signing
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$STORE_PASS" ] && [ -n "$KEY_ALIAS" ]; then
+            printf '%s' "$KEYSTORE_B64" | base64 -d > release.keystore
+            {
+              printf 'storeFile=release.keystore\n'
+              printf 'storePassword=%s\n' "$STORE_PASS"
+              printf 'keyAlias=%s\n' "$KEY_ALIAS"
+              printf 'keyPassword=%s\n' "${KEY_PASS:-$STORE_PASS}"
+            } > signing.properties
+            echo "APK_SIGNED=true" >> "$GITHUB_ENV"
+          else
+            echo "::warning::ANDROID_KEYSTORE_BASE64 secret is not configured; building unsigned APKs."
+            echo "APK_SIGNED=false" >> "$GITHUB_ENV"
+          fi
       - name: Build the compat APKs
         run: ./gradlew :app:assembleCompatRelease :app:assembleCompat32Release --no-daemon
-      - name: Check unsigned APK packaging
-        run: python3 tools/apk_check.py --unsigned android/build/outputs/apk/compat/release/*.apk android/build/outputs/apk/compat32/release/*.apk
+      - name: Clean up signing files
+        if: always()
+        run: rm -f release.keystore signing.properties
+      - name: Check APK packaging
+        run: |
+          if [ "$APK_SIGNED" = "true" ]; then
+            python3 tools/apk_check.py android/build/outputs/apk/compat/release/*.apk android/build/outputs/apk/compat32/release/*.apk
+          else
+            python3 tools/apk_check.py --unsigned android/build/outputs/apk/compat/release/*.apk android/build/outputs/apk/compat32/release/*.apk
+          fi
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: compat-apk
@@ -184,12 +251,40 @@ jobs:
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
       - name: Build Rust native core for x86_64
         run: RUST_ANDROID_API=26 sh tools/build_rust.sh x86_64
+      - name: Configure APK signing
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$STORE_PASS" ] && [ -n "$KEY_ALIAS" ]; then
+            printf '%s' "$KEYSTORE_B64" | base64 -d > release.keystore
+            {
+              printf 'storeFile=release.keystore\n'
+              printf 'storePassword=%s\n' "$STORE_PASS"
+              printf 'keyAlias=%s\n' "$KEY_ALIAS"
+              printf 'keyPassword=%s\n' "${KEY_PASS:-$STORE_PASS}"
+            } > signing.properties
+            echo "APK_SIGNED=true" >> "$GITHUB_ENV"
+          else
+            echo "::warning::ANDROID_KEYSTORE_BASE64 secret is not configured; building unsigned APKs."
+            echo "APK_SIGNED=false" >> "$GITHUB_ENV"
+          fi
       - name: Build the x86_64 APKs
         run: |
           ./gradlew -PamAbi=x86_64 :app:assembleFossRelease :app:assembleCompatRelease --no-daemon
           for apk in android/build/outputs/apk/foss/release/*.apk android/build/outputs/apk/compat/release/*.apk; do mv "$apk" "${apk%-release*}-x86_64-release${apk##*-release}"; done
-      - name: Check unsigned APK packaging
-        run: python3 tools/apk_check.py --unsigned android/build/outputs/apk/foss/release/*.apk android/build/outputs/apk/compat/release/*.apk
+      - name: Clean up signing files
+        if: always()
+        run: rm -f release.keystore signing.properties
+      - name: Check APK packaging
+        run: |
+          if [ "$APK_SIGNED" = "true" ]; then
+            python3 tools/apk_check.py android/build/outputs/apk/foss/release/*.apk android/build/outputs/apk/compat/release/*.apk
+          else
+            python3 tools/apk_check.py --unsigned android/build/outputs/apk/foss/release/*.apk android/build/outputs/apk/compat/release/*.apk
+          fi
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: x86_64-apk
@@ -200,6 +295,228 @@ jobs:
         run: |
           python3 tools/api_floor.py --abi x86_64 android/build/outputs/apk/foss/release/*.apk
           python3 tools/api_floor.py --abi x86_64 --min 26 android/build/outputs/apk/compat/release/*.apk
+
+  linux-x86_64:
+    if: ${{ !inputs.diagnostic && (github.event_name != 'workflow_dispatch' || inputs.build_desktop) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    env:
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+      - name: Install packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            clang g++ cmake ninja-build python3 git pkg-config curl ca-certificates xz-utils file patchelf binutils \
+            nasm meson libfontconfig-dev libfreetype-dev fakeroot dpkg-dev xvfb xauth fontconfig \
+            libasound2t64 libx11-6 libxext6 libxi6 libxrender1 libxtst6 libvulkan1 mesa-vulkan-drivers
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          submodules: recursive
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install AppImage tools
+        run: |
+          curl -fsSL -o /tmp/appimagetool "https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage"
+          echo "ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0  /tmp/appimagetool" | sha256sum -c -
+          sudo curl -fsSL -o /opt/appimage-runtime "https://github.com/AppImage/type2-runtime/releases/download/continuous/runtime-x86_64"
+          echo "617aa77314d57c8b8e4fae9c3f0b35af7b30d5529cb69e98f64f92510ed98a46  /opt/appimage-runtime" | sha256sum -c -
+          chmod +x /tmp/appimagetool
+          (cd /tmp && /tmp/appimagetool --appimage-extract >/dev/null)
+          sudo mv /tmp/squashfs-root /opt/appimagetool
+          rm -f /tmp/appimagetool
+          echo "/opt/appimagetool/usr/bin" >> "$GITHUB_PATH"
+          echo "APPIMAGE_RUNTIME=/opt/appimage-runtime" >> "$GITHUB_ENV"
+      - name: Fetch and build Skia for Linux
+        run: |
+          COMMIT=95ee33d7ec7791ab9c071675710a14fe6408ae4f
+          git init -q third_party/skia
+          git -C third_party/skia remote add origin https://skia.googlesource.com/skia
+          git -C third_party/skia fetch -q --depth 1 origin "$COMMIT"
+          git -C third_party/skia checkout -q FETCH_HEAD
+          python3 tools/skia_sync.py third_party/skia
+          sh linux/skia.sh
+      - name: Build FFamp codecs for Linux
+        run: sh third_party/FFamp/third_party/build_linux.sh "$PWD/build/ffamp-deps"
+      - name: Build Linux packages
+        run: |
+          VERSION=$(sed -n 's/^versionName=//p' version.properties)
+          FFAMP_DEPS="$PWD/build/ffamp-deps" ./gradlew -p pc createDistributable packageDeb --no-daemon
+          sh linux/package.sh "$VERSION"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: linux-x86_64
+          path: pc/build/linux-release/*
+
+  macos-arm64:
+    if: ${{ !inputs.diagnostic && (github.event_name != 'workflow_dispatch' || inputs.build_desktop) }}
+    runs-on: macos-15
+    timeout-minutes: 150
+    steps:
+      - name: Install build tools
+        run: brew install cmake ninja meson nasm
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          submodules: recursive
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          architecture: arm64
+      - name: Fetch and build Skia for macOS arm64
+        run: |
+          COMMIT=95ee33d7ec7791ab9c071675710a14fe6408ae4f
+          git init -q third_party/skia
+          git -C third_party/skia remote add origin https://skia.googlesource.com/skia
+          git -C third_party/skia fetch -q --depth 1 origin "$COMMIT"
+          git -C third_party/skia checkout -q FETCH_HEAD
+          python3 tools/skia_sync.py third_party/skia
+          for p in tools/skia-patches/*.patch; do
+            git -C third_party/skia apply --check "$p" 2>/dev/null && git -C third_party/skia apply "$p" || true
+          done
+          GN="$(sh tools/build_gn.sh | tail -n 1)"
+          OUT="third_party/skia/out/mac-ft-arm64"
+          mkdir -p "$OUT"
+          cat > "$OUT/args.gn" <<'EOF'
+          is_official_build = true
+          is_debug = false
+          is_component_build = false
+          target_os = "mac"
+          target_cpu = "arm64"
+          extra_cflags = [ "-mmacosx-version-min=11.0" ]
+          extra_cflags_cc = [ "-mmacosx-version-min=11.0" ]
+          extra_cflags_objcxx = [ "-mmacosx-version-min=11.0" ]
+          skia_use_metal = true
+          skia_use_gl = false
+          skia_use_vulkan = false
+          skia_use_dawn = false
+          skia_enable_ganesh = true
+          skia_enable_graphite = false
+          skia_enable_tools = false
+          skia_enable_pdf = false
+          skia_use_dng_sdk = false
+          skia_use_piex = false
+          skia_use_libavif = false
+          skia_use_libjxl_decode = false
+          skia_use_perfetto = false
+          skia_enable_skottie = false
+          skia_use_icu = true
+          skia_use_harfbuzz = true
+          skia_enable_skshaper = true
+          skia_enable_skparagraph = true
+          skia_use_freetype = true
+          skia_use_system_expat = false
+          skia_use_system_freetype2 = false
+          skia_use_system_harfbuzz = false
+          skia_use_system_icu = false
+          skia_use_system_libjpeg_turbo = false
+          skia_use_system_libpng = false
+          skia_use_system_libwebp = false
+          skia_use_system_zlib = false
+          skia_use_partition_alloc = false
+          skia_enable_fontmgr_custom_empty = true
+          EOF
+          "$GN" gen "$OUT" --root=third_party/skia
+          ninja -C "$OUT" skia pathops skparagraph skshaper skunicode_core skunicode_icu
+          ar rcs "$OUT/libpathops.a" "$OUT"/obj/src/pathops/*.o
+      - name: Build FFamp codecs for macOS arm64
+        run: sh third_party/FFamp/third_party/build_mac.sh arm64 "$PWD/build/ffamp-deps"
+      - name: Build macOS arm64 DMG and update archive
+        run: |
+          VERSION=$(sed -n 's/^versionName=//p' version.properties)
+          FFAMP_DEPS="$PWD/build/ffamp-deps" ./gradlew -p pc -Ptarget=macos-arm64 packageDmg --no-daemon
+          mkdir -p pc/build/macos-release
+          DMG="$(ls pc/build/compose/binaries/main/dmg/*.dmg | head -n 1)"
+          cp "$DMG" "pc/build/macos-release/AlyaMotion-$VERSION-macos-arm64.dmg"
+          ditto -c -k --keepParent "pc/build/compose/binaries/main/app/AlyaMotion.app" "pc/build/macos-release/AlyaMotion-$VERSION-macos-arm64-update.zip"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: macos-arm64
+          path: pc/build/macos-release/*
+
+  windows-x64:
+    if: ${{ !inputs.diagnostic && (github.event_name != 'workflow_dispatch' || inputs.build_desktop) }}
+    runs-on: windows-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          submodules: recursive
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install build tools
+        shell: pwsh
+        run: |
+          choco install -y --no-progress nasm ninja meson
+          echo "C:\Program Files\NASM" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+      - name: Fetch and build Skia for Windows x64
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $commit = '95ee33d7ec7791ab9c071675710a14fe6408ae4f'
+          git init -q third_party/skia
+          git -C third_party/skia remote add origin https://skia.googlesource.com/skia
+          git -C third_party/skia fetch -q --depth 1 origin $commit
+          git -C third_party/skia checkout -q FETCH_HEAD
+          python tools/skia_sync.py third_party/skia
+          Get-ChildItem tools/skia-patches/*.patch | ForEach-Object {
+            git -C third_party/skia apply --check $_.FullName 2>$null
+            if ($LASTEXITCODE -eq 0) { git -C third_party/skia apply $_.FullName }
+          }
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
+          $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          $vcvars = Join-Path $vs 'VC/Auxiliary/Build/vcvars64.bat'
+          cmd /c "`"$vcvars`" >nul && set" | ForEach-Object {
+            if ($_ -match '^([^=]+)=(.*)$') { [Environment]::SetEnvironmentVariable($matches[1], $matches[2], 'Process') }
+          }
+          $gnRev = 'b2afae122eeb6ce09c52d63f67dc53fc517dbdc8'
+          $gnDir = Join-Path $PWD 'third_party/gn-src'
+          New-Item -ItemType Directory -Force $gnDir | Out-Null
+          git -C $gnDir init -q
+          git -C $gnDir remote add origin https://gn.googlesource.com/gn
+          git -C $gnDir fetch -q --depth 1 origin $gnRev
+          git -C $gnDir checkout -q FETCH_HEAD
+          Push-Location $gnDir
+          python build/gen.py --no-last-commit-position
+          Set-Content -Path 'out/last_commit_position.h' -Value "#ifndef OUT_LAST_COMMIT_POSITION_H_`n#define OUT_LAST_COMMIT_POSITION_H_`n#define LAST_COMMIT_POSITION_NUM 0`n#define LAST_COMMIT_POSITION `"0 ($($gnRev.Substring(0,12)))`"`n#endif"
+          ninja -C out gn.exe
+          Pop-Location
+          $gn = Join-Path $gnDir 'out/gn.exe'
+          $skiaOut = Join-Path $PWD 'third_party/skia/out/win-ft-x64'
+          New-Item -ItemType Directory -Force $skiaOut | Out-Null
+          $winVc = (Join-Path $vs 'VC').Replace('\', '/')
+          $clangWin = (Join-Path $env:ProgramFiles 'LLVM').Replace('\', '/')
+          $argsText = @(
+            'target_cpu = "x64"'
+            "clang_win = `"$clangWin`""
+            "win_vc = `"$winVc`""
+            (Get-Content 'windows/skia-args.gn' -Raw)
+          ) -join "`n"
+          Set-Content -Path (Join-Path $skiaOut 'args.gn') -Value $argsText
+          & $gn gen $skiaOut --root="$PWD\third_party\skia"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ninja -C $skiaOut skia skparagraph skshaper skunicode_core skunicode_icu
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $winIcuDir = Join-Path $PWD 'third_party/skia/out/win-x64'
+          New-Item -ItemType Directory -Force $winIcuDir | Out-Null
+          Copy-Item (Join-Path $skiaOut 'icudtl.dat') (Join-Path $winIcuDir 'icudtl.dat') -Force
+      - name: Build FFamp codecs for Windows x64
+        shell: bash
+        run: bash third_party/FFamp/third_party/build_windows.sh "$PWD/build/ffamp-deps"
+      - name: Build Windows x64 setup and ampack
+        shell: pwsh
+        env:
+          SKIA_DIR: ${{ github.workspace }}\third_party\skia
+          FFAMP_DEPS: ${{ github.workspace }}\build\ffamp-deps
+        run: .\gradlew.bat -p pc packageAmpack --no-daemon
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: windows-x64
+          path: pc/build/compose/binaries/main/ampack/AlyaMotion-*
 
   verify:
     runs-on: ubuntu-latest
@@ -315,3 +632,106 @@ jobs:
             android/build/reports/tests
             android/build/reports/lint-results-*.xml
             build/test-repeats
+
+  release:
+    needs: [foss-apk, compat-apk, x86_64-apk, linux-x86_64, macos-arm64, windows-x64]
+    if: ${{ always() && !cancelled() && (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.publish_release)) && needs.foss-apk.result == 'success' && needs.compat-apk.result == 'success' && needs.x86_64-apk.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/download-artifact@v4
+        with:
+          name: foss-apk
+          path: artifacts/foss-apk
+      - uses: actions/download-artifact@v4
+        with:
+          name: compat-apk
+          path: artifacts/compat-apk
+      - uses: actions/download-artifact@v4
+        with:
+          name: x86_64-apk
+          path: artifacts/x86_64-apk
+      - uses: actions/download-artifact@v4
+        if: ${{ needs.linux-x86_64.result == 'success' }}
+        with:
+          name: linux-x86_64
+          path: artifacts/desktop/linux
+      - uses: actions/download-artifact@v4
+        if: ${{ needs.macos-arm64.result == 'success' }}
+        with:
+          name: macos-arm64
+          path: artifacts/desktop/macos
+      - uses: actions/download-artifact@v4
+        if: ${{ needs.windows-x64.result == 'success' }}
+        with:
+          name: windows-x64
+          path: artifacts/desktop/windows
+      - name: Prepare release assets and SHA256SUMS
+        run: |
+          set -euo pipefail
+          VERSION=$(sed -n 's/^versionName=//p' version.properties)
+          if [[ "${GITHUB_REF:-}" == refs/tags/v* ]]; then
+            TAG="${GITHUB_REF_NAME}"
+          else
+            TAG="v${VERSION}"
+          fi
+          echo "RELEASE_TAG=$TAG" >> "$GITHUB_ENV"
+          echo "RELEASE_VERSION=$VERSION" >> "$GITHUB_ENV"
+
+          mkdir -p release-assets
+          UNSIGNED=false
+          copy_apk() {
+            src="$(find "$1" -type f -name "$2" | head -n 1)"
+            if [ -z "$src" ]; then
+              echo "Missing APK matching $2 in $1" >&2
+              exit 1
+            fi
+            case "$src" in *-unsigned.apk) UNSIGNED=true ;; esac
+            cp "$src" "release-assets/$3"
+          }
+
+          copy_apk artifacts/foss-apk 'app-foss-release*.apk' "AlyaMotion-${VERSION}-foss.apk"
+          copy_apk artifacts/compat-apk 'app-compat-release*.apk' "AlyaMotion-${VERSION}-compatible.apk"
+          copy_apk artifacts/compat-apk 'app-compat32-release*.apk' "AlyaMotion-${VERSION}-compatible-32bit.apk"
+          copy_apk artifacts/x86_64-apk 'app-foss-x86_64-release*.apk' "AlyaMotion-${VERSION}-foss-x86_64.apk"
+          copy_apk artifacts/x86_64-apk 'app-compat-x86_64-release*.apk' "AlyaMotion-${VERSION}-compatible-x86_64.apk"
+
+          if [ -d artifacts/desktop ]; then
+            find artifacts/desktop -type f -exec cp {} release-assets/ \;
+          fi
+
+          (cd release-assets && sha256sum * > ../SHA256SUMS.txt)
+          mv SHA256SUMS.txt release-assets/SHA256SUMS.txt
+          ls -lh release-assets
+
+          python3 - "$VERSION" "$UNSIGNED" > release-notes.md <<'PY'
+          import re, sys
+          from pathlib import Path
+
+          version, unsigned = sys.argv[1], sys.argv[2] == "true"
+          parts = []
+          if unsigned:
+              parts.append("> [!WARNING]\n> Android APKs in this release are **unsigned** because signing secrets (`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`) are not configured yet.\n")
+          changelog = Path("CHANGELOG.md")
+          section = ""
+          if changelog.is_file():
+              text = changelog.read_text(encoding="utf-8")
+              m = re.search(rf"^## \[{re.escape(version)}\][^\n]*\n(.*?)(?=^## \[|\Z)", text, re.M | re.S)
+              if m:
+                  section = m.group(1).strip()
+          parts.append(section or f"AlyaMotion v{version} release.")
+          print("\n\n".join(parts))
+          PY
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" release-assets/* --clobber
+            gh release edit "$RELEASE_TAG" --title "AlyaMotion $RELEASE_TAG" --notes-file release-notes.md
+          else
+            gh release create "$RELEASE_TAG" release-assets/* --title "AlyaMotion $RELEASE_TAG" --notes-file release-notes.md
+          fi

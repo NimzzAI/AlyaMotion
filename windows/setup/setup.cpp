@@ -1000,7 +1000,8 @@ bool RemoveMsi(const std::wstring& code, const std::wstring& root, const std::ws
 
 
 std::wstring InstalledVersion(const std::wstring& root) {
-    Handle h(CreateFileW(Long(Join(root, L"app\\AbsentMotion.cfg")).c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr));
+    Handle h(CreateFileW(Long(Join(root, L"app\\AlyaMotion.cfg")).c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr));
+    if (!h.Valid()) h = Handle(CreateFileW(Long(Join(root, L"app\\AbsentMotion.cfg")).c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr));
     if (!h.Valid()) return L"";
     std::string text(64 * 1024, '\0');
     DWORD n = 0;

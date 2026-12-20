@@ -31,7 +31,11 @@ case "${1:-}" in
         ;;
 esac
 
-if [ ! -x "$SOURCE/bin/AbsentMotion" ]; then
+if [ -x "$SOURCE/bin/AlyaMotion" ]; then
+    BIN_NAME="AlyaMotion"
+elif [ -x "$SOURCE/bin/AbsentMotion" ]; then
+    BIN_NAME="AbsentMotion"
+else
     echo "Run install.sh from the unpacked AlyaMotion folder." >&2
     exit 1
 fi
@@ -49,7 +53,7 @@ if [ "$SOURCE" != "$TARGET" ]; then
     rm -rf "$TARGET"
     mv "$TARGET.new" "$TARGET"
 fi
-chmod 755 "$TARGET/bin/AbsentMotion" "$TARGET/bin/absentmotion.sh" "$TARGET/install.sh"
+chmod 755 "$TARGET/bin/$BIN_NAME" "$TARGET/bin/absentmotion.sh" "$TARGET/install.sh"
 
 mkdir -p "$(dirname "$DESKTOP")" "$(dirname "$ICON")" "$(dirname "$MIME")" "$BIN"
 cp "$TARGET/lib/AlyaMotion.png" "$ICON"

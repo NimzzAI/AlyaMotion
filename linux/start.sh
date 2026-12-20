@@ -44,4 +44,7 @@ if [ -n "$OPTIONS" ]; then
     export JAVA_TOOL_OPTIONS
 fi
 unset _JPACKAGE_LAUNCHER
+if [ -x "$HERE/AlyaMotion" ]; then
+    exec "$HERE/AlyaMotion" "$@"
+fi
 exec "$HERE/AbsentMotion" "$@"
