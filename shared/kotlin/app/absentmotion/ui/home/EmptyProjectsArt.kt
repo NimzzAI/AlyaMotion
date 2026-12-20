@@ -36,7 +36,7 @@ internal fun EmptyProjectsArt(modifier: Modifier = Modifier) {
     val art = remember {
         runCatching {
             context.assets.open("branding/alya_welcome.png").use { stream ->
-                BitmapFactory.decodeStream(stream)?.let(::asImageBitmap)
+                BitmapFactory.decodeStream(stream)?.asImageBitmap()
             }
         }.getOrNull()
     }

@@ -38,6 +38,7 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import app.absentmotion.platform.asImageBitmap
 import app.absentmotion.ui.editor.LocalWide
 import app.absentmotion.ui.theme.windowFadeIn
 
@@ -134,7 +135,7 @@ fun AppLogo(size: Dp, modifier: Modifier = Modifier) {
         runCatching {
             context.assets.open("branding/alya_logo.png").use { stream ->
                 app.absentmotion.platform.BitmapFactory.decodeStream(stream)?.let { bmp ->
-                    app.absentmotion.platform.asImageBitmap(bmp)
+                    bmp.asImageBitmap()
                 }
             }
         }.getOrNull()

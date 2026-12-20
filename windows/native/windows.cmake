@@ -1,5 +1,6 @@
 set(WIN "${AM_ROOT}/windows/native")
 set(SKIA_LIB_DIR "${SKIA}/out/win-ft-x64")
+add_compile_definitions(_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH)
 target_compile_definitions(amdesktop PRIVATE AM_FREETYPE_FILES=1)
 set(CMAKE_MSVC_RUNTIME_LIBRARY MultiThreadedDLL)
 target_sources(amdesktop PRIVATE "${AM_ROOT}/pc/native/gpu_vulkan.cpp" "${AM_ROOT}/pc/native/gpu_gl.cpp" "${WIN}/file_dialog_win.cpp")

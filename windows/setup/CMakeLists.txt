@@ -30,7 +30,7 @@ set(AM_DESCRIPTION "AbsentMotion")
 set(AM_MANIFEST "${CMAKE_CURRENT_SOURCE_DIR}/launcher.manifest")
 configure_file(setup.rc.in "${CMAKE_CURRENT_BINARY_DIR}/launcher.rc" @ONLY)
 
-add_compile_definitions(UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN)
+add_compile_definitions(UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN _ALLOW_COMPILER_AND_STL_VERSION_MISMATCH)
 
 add_executable(AbsentMotionSetup WIN32 setup.cpp ui.cpp "${CMAKE_CURRENT_BINARY_DIR}/setup.rc")
 target_link_libraries(AbsentMotionSetup PRIVATE d2d1 dwrite dwmapi cabinet bcrypt shell32 ole32 uuid advapi32 user32 msi rstrtmgr)
