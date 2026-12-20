@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="108" height="108">
+  <defs>
+    <linearGradient id="alyaBg" x1="0" y1="0" x2="108" y2="108" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#7DD3FC"/>
+      <stop offset="55%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#0EA5E9"/>
+    </linearGradient>
+  </defs>
+  <rect width="108" height="108" rx="24" fill="url(#alyaBg)"/>
+  <path d="M31.447,45.792 A24,24 0 0 1 74.785,42" fill="none" stroke="#FFFFFF" stroke-width="6.5" stroke-linecap="round"/>
+  <path d="M44.238,75.925 A24,24 0 0 1 30.131,56.509" fill="none" stroke="#FFFFFF" stroke-width="6.5" stroke-linecap="round"/>
+  <path d="M64.521,75.571 A24,24 0 0 1 54.838,77.985" fill="none" stroke="#FFFFFF" stroke-width="6.5" stroke-linecap="round"/>
+  <circle cx="72.912" cy="68.776" r="3.5" fill="#FFFFFF"/>
+  <polygon points="54,43 62,54 54,65 46,54" fill="#FFFFFF"/>
+</svg>

@@ -1,0 +1,14 @@
+AlyaMotion adalah editor grafis gerak, animasi, dan video open-source gratis bertema Alya Mikhailovna Kujou dengan antarmuka biru muda cyan dan putih yang bersih serta komponen performa native Rust. Berbasis AbsentMotion oleh para penulis AbsentMotion. Semuanya berjalan langsung di perangkat Anda tanpa koneksi internet, tanpa langganan, tanpa akun, dan tanpa iklan.
+
+<b>Fitur Utama</b>
+
+<ul>
+<li>Timeline berlapis lengkap: bentuk vektor, teks, gambar, video, audio, gambar bebas, grup, elemen pakai ulang, dan model 3D.</li>
+<li>Keyframe dengan kurva easing (cubic Bezier, bounce, elastic, cyclic, random, dan stepped).</li>
+<li>250+ efek visual dengan pratinjau animasi dan preset siap pakai.</li>
+<li>Transisi sekali ketuk, animasi Masuk/Keluar/Loop, pelacakan gerak, masker animasi, dan kamera 3D.</li>
+<li>Dukungan multi-bahasa lengkap termasuk Bahasa Indonesia (default), English, Basa Jawa, dan Basa Sunda.</li>
+<li>Kompatibel dengan berkas XML dan .amproj Alight Motion, serta paket .absproj.</li>
+</ul>
+
+AlyaMotion dirilis di bawah Lisensi Apache 2.0, berbasis AbsentMotion (https://github.com/Comett1225/AbsentMotion). Kode sumber tersedia di https://github.com/NimzzAI/AlyaMotion.
