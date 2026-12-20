@@ -1024,11 +1024,12 @@ def check_text(files):
                 problems.append("%s: names another editor (%s)" % (path, word))
         if "<!--" in text:
             problems.append(path + ": HTML comment")
-        if re.search(r"github\.io", lower):
+        cleaned = text.replace(REPO, "").replace(SITE_URL, "").lower()
+        if re.search(r"github\.io", cleaned):
             problems.append(path + ": a Pages address")
         if re.search(r"/(Users|home)/\w|@[a-z0-9-]+\.(com|net|org)\b", text):
             problems.append(path + ": a path or e-mail address")
-        if OWNER in text.replace(REPO, "").lower():
+        if OWNER in cleaned:
             problems.append(path + ": the repository owner name outside the repository address")
     return problems
 
